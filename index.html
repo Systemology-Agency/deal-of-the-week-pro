@@ -596,6 +596,10 @@
     <h3 id="gate-title">Start your free 7-day trial</h3>
     <p>Where should your Tuesday emails go?</p>
     <form id="gate-form" novalidate>
+      <div style="position:absolute;left:-9999px;" aria-hidden="true">
+        <label for="gate-website">Website</label>
+        <input type="text" id="gate-website" name="website" tabindex="-1" autocomplete="off">
+      </div>
       <label for="gate-email">Email address</label>
       <input type="email" id="gate-email" name="email" required autocomplete="email"
              placeholder="you@yourbrokerage.com">
@@ -628,11 +632,13 @@
   var err   = document.getElementById("gate-err");
   var go    = document.getElementById("gate-go");
   var lastFocus = null;
+  var openedAt = 0;
 
   function open(e) {
     if (e) e.preventDefault();
     lastFocus = document.activeElement;
     back.classList.add("open");
+    openedAt = Date.now();
     err.textContent = "";
     setTimeout(function () { input.focus(); }, 30);
   }
@@ -667,6 +673,11 @@
     var done = false;
     function proceed() { if (!done) { done = true; toCheckout(email); } }
     setTimeout(proceed, 2500);   // hard ceiling on how long capture may stall a buyer
+
+    // Bot trap: a filled honeypot or a sub-1.5s open-to-submit skips the Kit write
+    // only. The visitor still reaches Stripe, so a false positive never costs a sale.
+    var hp = document.getElementById("gate-website");
+    if ((hp && hp.value) || (Date.now() - openedAt) < 1500) { proceed(); return; }
 
     fetch("https://api.convertkit.com/v3/tags/" + KIT_TAG + "/subscribe", {
       method: "POST",
